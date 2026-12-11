@@ -1,1 +1,52 @@
+name: Verificar links
 
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Toda segunda-feira às 06:00 UTC (03:00 horário de Brasília)
+    - cron: "0 6 * * 1"
+  workflow_dispatch: # permite rodar manualmente pela aba Actions
+
+permissions:
+  contents: read
+  issues: write # necessário para abrir issue automática com links quebrados
+
+jobs:
+  lychee:
+    name: Checar links quebrados
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Rodar Lychee (validador de links)
+        id: lychee
+        uses: lycheeverse/lychee-action@v2
+        with:
+          # --verbose: mostra detalhes
+          # --no-progress: log limpo
+          # --accept 200,204,206,429: 429 = rate limit, não é link quebrado
+          # --max-retries 3: tenta novamente antes de falhar
+          # --timeout 30: 30s por link
+          args: >-
+            --verbose
+            --no-progress
+            --accept 200,204,206,429
+            --max-retries 3
+            --timeout 30
+            README.md
+            CONTRIBUTING.md
+          fail: true
+
+      - name: Abrir issue se encontrar links quebrados
+        if: failure() && github.event_name == 'schedule'
+        uses: peter-evans/create-issue-from-file@v5
+        with:
+          title: "🔗 Links quebrados encontrados"
+          content-filepath: ./lychee/out.md
+          labels: |
+            links
+            automático
